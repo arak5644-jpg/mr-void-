@@ -28,25 +28,31 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract HVH CLIENT HITBOX
+      - name: Extract HVH CLIENT AURA ELYTRA
         shell: bash
         run: |
+          echo "========== ZIP FILES IN REPOSITORY =========="
+          find . -type f -iname "*.zip" -print
+
           mapfile -t zips < <(
-            find . -maxdepth 3 -type f \
-            -iname "HVH_CLIENT_ELYTRA_HITBOX_TRACK.zip"
+            find . -type f \
+            -iname "HVH_CLIENT_AURA_ELYTRA_CONFIG.zip"
           )
 
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "ERROR: Expected exactly one HVH CLIENT HITBOX ZIP."
+            echo "ERROR: Expected exactly one AURA ELYTRA ZIP."
             printf '%s\n' "${zips[@]}"
             exit 1
           fi
 
-          mkdir -p extracted
-          unzip -oq "${zips[0]}" -d extracted
+          ZIP="${zips[0]}"
+          echo "Found: $ZIP"
 
-          echo "Source extracted successfully."
-          find extracted \( -name build.gradle -o -name settings.gradle \)
+          mkdir -p extracted
+          unzip -oq "$ZIP" -d extracted
+
+          echo "========== PROJECT FILES =========="
+          find extracted \( -name build.gradle -o -name settings.gradle \) -print
 
       - name: Build HVH CLIENT
         shell: bash
@@ -97,7 +103,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-HITBOX-JAR
+          name: HVH-CLIENT-AURA-ELYTRA-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
