@@ -23,23 +23,69 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.12.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
 
       - name: Find Gradle Project
+        shell: bash
         run: |
-          find . -name build.gradle -o -name build.gradle.kts
+          echo "Searching for project..."
 
-      - name: Build JAR
+          PROJECT=$(find . -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -not -path '*/.gradle/*' | head -n 1)
+
+          if [ -n "$PROJECT" ]; then
+            PROJECT_DIR=$(dirname "$PROJECT")
+          else
+            BUILD=$(find . -type f \
+              \( -name build.gradle -o -name build.gradle.kts \) \
+              -not -path '*/.gradle/*' | head -n 1)
+
+            if [ -z "$BUILD" ]; then
+              echo "ERROR: Gradle project not found"
+              exit 1
+            fi
+
+            PROJECT_DIR=$(dirname "$BUILD")
+          fi
+
+          echo "Project found: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Build MR VOID CLIENT
+        shell: bash
         run: |
-          chmod +x gradlew || true
-          ./gradlew build --no-daemon
+          cd "$PROJECT_DIR"
+          gradle clean build --no-daemon
 
-      - name: Upload JAR
+      - name: Collect JAR Files
+        shell: bash
+        run: |
+          mkdir -p artifacts
+
+          find "$PROJECT_DIR" -type f \
+            -path '*/build/libs/*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-javadoc.jar' \
+            -exec cp {} artifacts/ \;
+
+          echo "Generated JAR files:"
+          ls -lh artifacts/
+
+          if [ -z "$(ls -A artifacts)" ]; then
+            echo "ERROR: No JAR files generated"
+            exit 1
+          fi
+
+      - name: Upload MR VOID JAR
         uses: actions/upload-artifact@v4
         with:
           name: MR-VOID-CLIENT-JAR
-          path: |
-            **/build/libs/*.jar
+          path: artifacts/*.jar
           if-no-files-found: error
+          retention-days: 7
