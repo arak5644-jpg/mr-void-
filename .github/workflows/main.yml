@@ -28,16 +28,16 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract HVH CLIENT CRIT
+      - name: Extract HVH CLIENT HITBOX
         shell: bash
         run: |
           mapfile -t zips < <(
             find . -maxdepth 3 -type f \
-            -iname "HVH_CLIENT_RED_CAPE_ELYTRA_AURA_CRIT.zip"
+            -iname "HVH_CLIENT_ELYTRA_HITBOX_TRACK.zip"
           )
 
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "ERROR: Expected exactly one HVH CLIENT CRIT ZIP."
+            echo "ERROR: Expected exactly one HVH CLIENT HITBOX ZIP."
             printf '%s\n' "${zips[@]}"
             exit 1
           fi
@@ -51,14 +51,17 @@ jobs:
       - name: Build HVH CLIENT
         shell: bash
         run: |
-          BUILD=$(find extracted -type f -name build.gradle | head -n 1)
+          mapfile -t builds < <(
+            find extracted -type f -name build.gradle
+          )
 
-          if [ -z "$BUILD" ]; then
-            echo "ERROR: build.gradle not found!"
+          if [ "${#builds[@]}" -ne 1 ]; then
+            echo "ERROR: Expected exactly one build.gradle."
+            printf '%s\n' "${builds[@]}"
             exit 1
           fi
 
-          PROJECT_DIR="$(dirname "$BUILD")"
+          PROJECT_DIR="$(dirname "${builds[0]}")"
           cd "$PROJECT_DIR"
 
           echo "Building from: $PROJECT_DIR"
@@ -94,7 +97,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-CRIT-JAR
+          name: HVH-CLIENT-HITBOX-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
