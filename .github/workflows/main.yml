@@ -4,8 +4,7 @@ name: Build MR VOID CLIENT JAR
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -23,69 +22,50 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
-      - name: Setup Gradle 8.12.1
+      - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12.1'
 
-      - name: Find Gradle Project
+      - name: Extract Project ZIP
         shell: bash
         run: |
-          echo "Searching for project..."
+          mkdir -p extracted
 
-          PROJECT=$(find . -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \) \
-            -not -path '*/.gradle/*' | head -n 1)
+          find . -maxdepth 3 -type f -iname "*.zip" \
+            -not -path "./extracted/*" > zipfiles.txt
 
-          if [ -n "$PROJECT" ]; then
-            PROJECT_DIR=$(dirname "$PROJECT")
-          else
-            BUILD=$(find . -type f \
-              \( -name build.gradle -o -name build.gradle.kts \) \
-              -not -path '*/.gradle/*' | head -n 1)
+          while IFS= read -r file; do
+            echo "Extracting: $file"
+            unzip -o "$file" -d extracted
+          done < zipfiles.txt
 
-            if [ -z "$BUILD" ]; then
-              echo "ERROR: Gradle project not found"
-              exit 1
-            fi
+      - name: Locate Gradle Project
+        shell: bash
+        run: |
+          BUILD=$(find extracted -type f \
+            \( -name build.gradle -o -name build.gradle.kts \) \
+            | head -n 1)
 
-            PROJECT_DIR=$(dirname "$BUILD")
+          if [ -z "$BUILD" ]; then
+            echo "ERROR: No Gradle project found in ZIP"
+            find extracted -maxdepth 4 -type f
+            exit 1
           fi
 
-          echo "Project found: $PROJECT_DIR"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          DIR=$(dirname "$BUILD")
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "Found project: $DIR"
 
-      - name: Build MR VOID CLIENT
-        shell: bash
+      - name: Build JAR
         run: |
           cd "$PROJECT_DIR"
           gradle clean build --no-daemon
 
-      - name: Collect JAR Files
-        shell: bash
-        run: |
-          mkdir -p artifacts
-
-          find "$PROJECT_DIR" -type f \
-            -path '*/build/libs/*.jar' \
-            ! -name '*-sources.jar' \
-            ! -name '*-javadoc.jar' \
-            -exec cp {} artifacts/ \;
-
-          echo "Generated JAR files:"
-          ls -lh artifacts/
-
-          if [ -z "$(ls -A artifacts)" ]; then
-            echo "ERROR: No JAR files generated"
-            exit 1
-          fi
-
-      - name: Upload MR VOID JAR
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: MR-VOID-CLIENT-JAR
-          path: artifacts/*.jar
+          path: extracted/**/build/libs/*.jar
           if-no-files-found: error
-          retention-days: 7
