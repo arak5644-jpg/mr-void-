@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          ZIP="source.zip"
+          ZIP="hvh-client.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERROR: $ZIP not found!"
