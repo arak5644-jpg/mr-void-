@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT JAR
+name: Build HVH CLIENT JAR - WHITE TARGET
 
 on:
   workflow_dispatch:
@@ -28,35 +28,31 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract HVH CLIENT AURA ELYTRA
+      - name: Extract WHITE TARGET
         shell: bash
         run: |
-          echo "========== ZIP FILES IN REPOSITORY =========="
-          find . -type f -iname "*.zip" -print
+          set -e
 
-          mapfile -t zips < <(
-            find . -type f \
-            -iname "HVH_CLIENT_AURA_ELYTRA_CONFIG.zip"
-          )
+          ZIP="HVH_CLIENT_AURA_ELYTRA_WHITE_TARGET.zip"
 
-          if [ "${#zips[@]}" -ne 1 ]; then
-            echo "ERROR: Expected exactly one AURA ELYTRA ZIP."
-            printf '%s\n' "${zips[@]}"
+          if [ ! -f "$ZIP" ]; then
+            echo "ERROR: Modified ZIP not found!"
+            find . -type f -iname "*.zip"
             exit 1
           fi
-
-          ZIP="${zips[0]}"
-          echo "Found: $ZIP"
 
           mkdir -p extracted
           unzip -oq "$ZIP" -d extracted
 
           echo "========== PROJECT FILES =========="
-          find extracted \( -name build.gradle -o -name settings.gradle \) -print
+          find extracted -name build.gradle -print
 
       - name: Build HVH CLIENT
         shell: bash
         run: |
+          set -e
+          set -o pipefail
+
           mapfile -t builds < <(
             find extracted -type f -name build.gradle
           )
@@ -72,13 +68,7 @@ jobs:
 
           echo "Building from: $PROJECT_DIR"
 
-          set -o pipefail
-
-          if ! gradle clean build --no-daemon --stacktrace 2>&1 | tee build.log; then
-            echo "========== BUILD ERRORS =========="
-            grep -A5 -E "error:|What went wrong" build.log | head -n 100 || true
-            exit 1
-          fi
+          gradle clean build --no-daemon --stacktrace 2>&1 | tee build.log
 
           mkdir -p "$GITHUB_WORKSPACE/output"
 
@@ -103,7 +93,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-AURA-ELYTRA-JAR
+          name: HVH-CLIENT-WHITE-TARGET-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
