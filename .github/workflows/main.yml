@@ -28,15 +28,16 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract HVH CLIENT
+      - name: Extract HVH CLIENT CRIT
         shell: bash
         run: |
           mapfile -t zips < <(
-            find . -maxdepth 3 -type f -iname "HVH_CLIENT_v4_7_FIXED.zip"
+            find . -maxdepth 3 -type f \
+            -iname "HVH_CLIENT_RED_CAPE_ELYTRA_AURA_CRIT.zip"
           )
 
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "ERROR: Expected exactly one fixed project ZIP."
+            echo "ERROR: Expected exactly one HVH CLIENT CRIT ZIP."
             printf '%s\n' "${zips[@]}"
             exit 1
           fi
@@ -44,8 +45,8 @@ jobs:
           mkdir -p extracted
           unzip -oq "${zips[0]}" -d extracted
 
-          echo "Project extracted successfully."
-          find extracted -name build.gradle -o -name settings.gradle
+          echo "Source extracted successfully."
+          find extracted \( -name build.gradle -o -name settings.gradle \)
 
       - name: Build HVH CLIENT
         shell: bash
@@ -60,7 +61,7 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD")"
           cd "$PROJECT_DIR"
 
-          echo "Building HVH CLIENT from: $PROJECT_DIR"
+          echo "Building from: $PROJECT_DIR"
 
           set -o pipefail
 
@@ -93,7 +94,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-JAR
+          name: HVH-CLIENT-CRIT-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
