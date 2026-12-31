@@ -1,4 +1,3 @@
-
 name: Build HVH CLIENT JAR - NO FACE WHITE TARGET
 
 on:
@@ -28,15 +27,14 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract NO FACE WHITE TARGET
+      - name: Extract project
         shell: bash
         run: |
           set -e
-
           ZIP="HVH_CLIENT_AURA_ELYTRA_WHITE_TARGET_NO_FACE.zip"
 
           if [ ! -f "$ZIP" ]; then
-            echo "ERROR: Modified ZIP not found!"
+            echo "ERROR: $ZIP not found!"
             find . -type f -iname "*.zip"
             exit 1
           fi
@@ -44,51 +42,26 @@ jobs:
           mkdir -p extracted
           unzip -oq "$ZIP" -d extracted
 
-          echo "========== PROJECT FILES =========="
-          find extracted -name build.gradle -print
-
       - name: Build HVH CLIENT
         shell: bash
         run: |
-          set -e
-          set -o pipefail
+          set -eo pipefail
 
-          mapfile -t builds < <(
-            find extracted -type f -name build.gradle
-          )
+          mapfile -t builds < <(find extracted -type f -name build.gradle)
 
           if [ "${#builds[@]}" -ne 1 ]; then
-            echo "ERROR: Expected exactly one build.gradle."
-            printf '%s\n' "${builds[@]}"
+            echo "ERROR: Expected one build.gradle, found ${#builds[@]}."
             exit 1
           fi
 
-          PROJECT_DIR="$(dirname "${builds[0]}")"
-          cd "$PROJECT_DIR"
-
-          echo "Building from: $PROJECT_DIR"
-
-          gradle clean build --no-daemon --stacktrace 2>&1 | tee build.log
+          cd "$(dirname "${builds[0]}")"
+          gradle clean build --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
           mkdir -p "$GITHUB_WORKSPACE/output"
-
-          if [ ! -d build/libs ]; then
-            echo "ERROR: build/libs not found!"
-            exit 1
-          fi
-
           find build/libs -type f -name "*.jar" \
             ! -name "*-sources.jar" \
             ! -name "*-dev.jar" \
             -exec cp {} "$GITHUB_WORKSPACE/output/" \;
-
-          if ! compgen -G "$GITHUB_WORKSPACE/output/*.jar" > /dev/null; then
-            echo "ERROR: No JAR generated!"
-            exit 1
-          fi
-
-          echo "========== GENERATED JARS =========="
-          ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
@@ -97,3 +70,11 @@ jobs:
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
