@@ -26,73 +26,20 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11'
 
-      - name: Install Unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extract Project ZIP
-        shell: bash
+      - name: Find Gradle Project
         run: |
-          mkdir -p unpacked
+          find . -name build.gradle -o -name build.gradle.kts
 
-          ZIP_FILE=$(find . -maxdepth 3 -type f \
-            -name 'MR_VOID_CLIENT_CLEAR.zip' | head -n 1)
-
-          if [ -n "$ZIP_FILE" ]; then
-            echo "Extracting $ZIP_FILE"
-            unzip -o "$ZIP_FILE" -d unpacked
-          else
-            echo "No project ZIP found. Checking existing files."
-          fi
-
-      - name: Locate Gradle Project
-        shell: bash
+      - name: Build JAR
         run: |
-          echo "Searching for Gradle project..."
-
-          PROJECT=$(find . -maxdepth 8 -type f \
-            -name build.gradle \
-            ! -path './.git/*' | head -n 1)
-
-          if [ -z "$PROJECT" ]; then
-            echo "ERROR: build.gradle not found!"
-            find . -maxdepth 6 -type f
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT")
-
-          if [ ! -f "$PROJECT_DIR/settings.gradle" ]; then
-            echo "ERROR: settings.gradle not found!"
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
-
-      - name: Build MR VOID CLIENT
-        shell: bash
-        run: |
-          echo "Building MR VOID CLIENT..."
-          gradle -p "$PROJECT_DIR" clean build --no-daemon
-
-      - name: Check JAR
-        shell: bash
-        run: |
-          echo "Checking generated JAR..."
-          find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar'
-
-          if ! find "$PROJECT_DIR/build/libs" -maxdepth 1 \
-            -type f -name '*.jar' | grep -q .; then
-            echo "ERROR: JAR was not generated!"
-            exit 1
-          fi
+          chmod +x gradlew || true
+          ./gradlew build --no-daemon
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: MR-VOID-CLIENT-JAR
-          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          path: |
+            **/build/libs/*.jar
           if-no-files-found: error
