@@ -31,10 +31,12 @@ jobs:
       - name: Extract HVH CLIENT
         shell: bash
         run: |
-          mapfile -t zips < <(find . -maxdepth 3 -type f -iname "*.zip")
+          mapfile -t zips < <(
+            find . -maxdepth 3 -type f -iname "HVH_CLIENT_v4_7_FIXED.zip"
+          )
 
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "ERROR: Expected exactly ONE ZIP file."
+            echo "ERROR: Expected exactly one fixed project ZIP."
             printf '%s\n' "${zips[@]}"
             exit 1
           fi
@@ -43,7 +45,7 @@ jobs:
           unzip -oq "${zips[0]}" -d extracted
 
           echo "Project extracted successfully."
-          find extracted -maxdepth 2 -type f
+          find extracted -name build.gradle -o -name settings.gradle
 
       - name: Build HVH CLIENT
         shell: bash
@@ -58,22 +60,32 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD")"
           cd "$PROJECT_DIR"
 
-          echo "Building: $PROJECT_DIR"
+          echo "Building HVH CLIENT from: $PROJECT_DIR"
 
           set -o pipefail
 
-          if ! gradle build --no-daemon --stacktrace 2>&1 | tee build.log; then
+          if ! gradle clean build --no-daemon --stacktrace 2>&1 | tee build.log; then
             echo "========== BUILD ERRORS =========="
-            grep -A5 -E "error:|What went wrong" build.log | head -n 100
+            grep -A5 -E "error:|What went wrong" build.log | head -n 100 || true
             exit 1
           fi
 
           mkdir -p "$GITHUB_WORKSPACE/output"
 
+          if [ ! -d build/libs ]; then
+            echo "ERROR: build/libs not found!"
+            exit 1
+          fi
+
           find build/libs -type f -name "*.jar" \
             ! -name "*-sources.jar" \
             ! -name "*-dev.jar" \
             -exec cp {} "$GITHUB_WORKSPACE/output/" \;
+
+          if ! compgen -G "$GITHUB_WORKSPACE/output/*.jar" > /dev/null; then
+            echo "ERROR: No JAR generated!"
+            exit 1
+          fi
 
           echo "========== GENERATED JARS =========="
           ls -lh "$GITHUB_WORKSPACE/output"
@@ -84,3 +96,4 @@ jobs:
           name: HVH-CLIENT-JAR
           path: output/*.jar
           if-no-files-found: error
+          retention-days: 30
