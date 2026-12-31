@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT JAR - WHITE TARGET
+name: Build HVH CLIENT JAR - NO FACE WHITE TARGET
 
 on:
   workflow_dispatch:
@@ -28,12 +28,12 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract WHITE TARGET
+      - name: Extract NO FACE WHITE TARGET
         shell: bash
         run: |
           set -e
 
-          ZIP="HVH_CLIENT_AURA_ELYTRA_WHITE_TARGET.zip"
+          ZIP="HVH_CLIENT_AURA_ELYTRA_WHITE_TARGET_NO_FACE.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERROR: Modified ZIP not found!"
@@ -93,7 +93,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-WHITE-TARGET-JAR
+          name: HVH-CLIENT-NO-FACE-WHITE-TARGET-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
