@@ -1,9 +1,13 @@
+
 name: Build HVH CLIENT JAR - NO FACE WHITE TARGET
 
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    paths:
+      - '**.zip'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -27,41 +31,73 @@ jobs:
         with:
           gradle-version: '8.12.1'
 
-      - name: Extract project
+      - name: Locate and Extract Source
         shell: bash
         run: |
-          set -e
-          ZIP="hvh-client.zip"
+          set -euo pipefail
+
+          ZIP="hvh-client-aura-smooth.zip"
 
           if [ ! -f "$ZIP" ]; then
-            echo "ERROR: $ZIP not found!"
+            ZIP="source.zip"
+          fi
+
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::Source ZIP not found!"
             find . -type f -iname "*.zip"
             exit 1
           fi
 
+          echo "Using source: $ZIP"
           mkdir -p extracted
           unzip -oq "$ZIP" -d extracted
+
+      - name: Locate Gradle Project
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t builds < <(
+            find extracted -type f \
+              \( -name build.gradle -o -name build.gradle.kts \)
+          )
+
+          if [ "${#builds[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one Gradle project, found ${#builds[@]}."
+            printf '%s\n' "${builds[@]}"
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "${builds[0]}")"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Build HVH CLIENT
         shell: bash
         run: |
-          set -eo pipefail
+          set -euo pipefail
 
-          mapfile -t builds < <(find extracted -type f -name build.gradle)
+          cd "${{ steps.project.outputs.dir }}"
 
-          if [ "${#builds[@]}" -ne 1 ]; then
-            echo "ERROR: Expected one build.gradle, found ${#builds[@]}."
-            exit 1
-          fi
-
-          cd "$(dirname "${builds[0]}")"
-          gradle clean build --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          gradle clean build --no-daemon --stacktrace \
+            2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
           mkdir -p "$GITHUB_WORKSPACE/output"
+
           find build/libs -type f -name "*.jar" \
             ! -name "*-sources.jar" \
             ! -name "*-dev.jar" \
             -exec cp {} "$GITHUB_WORKSPACE/output/" \;
+
+          if ! find "$GITHUB_WORKSPACE/output" -maxdepth 1 \
+            -type f -name "*.jar" | grep -q .; then
+            echo "::error::No JAR file was generated!"
+            exit 1
+          fi
+
+          echo "Build completed. JAR files:"
+          ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
@@ -71,7 +107,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload build log on failure
+      - name: Upload Build Log on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
