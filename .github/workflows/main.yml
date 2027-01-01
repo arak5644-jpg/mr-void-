@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT - ASPECT AURA
+name: Build HVH CLIENT - AUTO APPROACH
 
 on:
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="HVH_AspectAura_Compatible.zip"
+          ZIP="HVH_AutoApproach_Compatible.zip"
 
           if [ ! -f "$ZIP" ]; then
             ZIP="source.zip"
@@ -102,7 +102,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-ASPECT-AURA-JAR
+          name: HVH-CLIENT-AUTO-APPROACH-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
