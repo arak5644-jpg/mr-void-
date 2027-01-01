@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT - AUTO APPROACH
+name: Build HVH CLIENT - AUTO APPROACH FIX
 
 on:
   workflow_dispatch:
@@ -37,20 +37,17 @@ jobs:
           set -euo pipefail
 
           ZIP="HVH_AutoApproach_Compatible.zip"
+          [ -f "$ZIP" ] || ZIP="source.zip"
 
           if [ ! -f "$ZIP" ]; then
-            ZIP="source.zip"
-          fi
-
-          if [ ! -f "$ZIP" ]; then
-            echo "::error::Source ZIP not found!"
+            echo "::error::Source ZIP not found"
             find . -type f -iname "*.zip"
             exit 1
           fi
 
-          echo "Using source: $ZIP"
           mkdir -p extracted
           unzip -oq "$ZIP" -d extracted
+          echo "Using source: $ZIP"
 
       - name: Locate Gradle Project
         id: project
@@ -64,24 +61,44 @@ jobs:
           )
 
           if [ "${#builds[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one Gradle project, found ${#builds[@]}."
+            echo "::error::Expected one Gradle project, found ${#builds[@]}"
             printf '%s\n' "${builds[@]}"
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "${builds[0]}")"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Project directory: $PROJECT_DIR"
+
+          echo "Project: $PROJECT_DIR"
+          find "$PROJECT_DIR" -maxdepth 2 -type f | head -100
+
+      - name: Check Java and Gradle
+        run: |
+          java -version
+          gradle --version
 
       - name: Build HVH CLIENT
+        id: build
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
 
           cd "${{ steps.project.outputs.dir }}"
 
-          gradle clean build --no-daemon --stacktrace \
+          set +e
+          gradle clean build --no-daemon --stacktrace --info \
             2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::Gradle build failed with exit code $STATUS"
+            echo "========== BUILD ERROR SUMMARY =========="
+            grep -n -A 8 -B 5 -E \
+              'What went wrong|Caused by:|Compilation failed|Could not resolve|FAILURE:' \
+              "$GITHUB_WORKSPACE/build.log" | tail -150 || true
+            exit "$STATUS"
+          fi
 
           mkdir -p "$GITHUB_WORKSPACE/output"
 
@@ -90,16 +107,16 @@ jobs:
             ! -name "*-dev.jar" \
             -exec cp {} "$GITHUB_WORKSPACE/output/" \;
 
-          if ! find "$GITHUB_WORKSPACE/output" -maxdepth 1 \
-            -type f -name "*.jar" | grep -q .; then
-            echo "::error::No JAR file was generated!"
+          if ! find "$GITHUB_WORKSPACE/output" -name "*.jar" \
+            -type f | grep -q .; then
+            echo "::error::No JAR generated"
             exit 1
           fi
 
-          echo "Build completed. JAR files:"
           ls -lh "$GITHUB_WORKSPACE/output"
 
       - name: Upload HVH CLIENT JAR
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: HVH-CLIENT-AUTO-APPROACH-JAR
@@ -107,10 +124,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload Build Log on Failure
-        if: failure()
+      - name: Upload Build Log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
           path: build.log
           if-no-files-found: ignore
+          retention-days: 30
