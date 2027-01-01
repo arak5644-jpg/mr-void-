@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT - AUTO TRAP ALL BLOCKS
+name: Build HVH CLIENT - GRIM MODE
 
 on:
   workflow_dispatch:
@@ -36,14 +36,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="HVH_AutoTrap_AllBlocks.zip"
+          ZIP="HVH_GrimMode_Added.zip"
 
           if [ ! -f "$ZIP" ]; then
-            ZIP="HVH_AutoApproach_CompileFix.zip"
+            ZIP="HVH_AutoTrap_AllBlocks_Protection.zip"
           fi
 
           if [ ! -f "$ZIP" ]; then
-            ZIP="HVH_AutoApproach_Compatible.zip"
+            ZIP="HVH_AutoTrap_AllBlocks.zip"
           fi
 
           if [ ! -f "$ZIP" ]; then
@@ -57,7 +57,6 @@ jobs:
           fi
 
           echo "Using source: $ZIP"
-
           mkdir -p extracted
           unzip -oq "$ZIP" -d extracted
 
@@ -132,7 +131,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-AUTO-TRAP-ALL-BLOCKS
+          name: HVH-CLIENT-GRIM-MODE
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
