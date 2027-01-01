@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT - AUTO APPROACH FIX
+name: Build HVH CLIENT - AUTO TRAP ALL BLOCKS
 
 on:
   workflow_dispatch:
@@ -36,8 +36,19 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="HVH_AutoApproach_CompileFix.zip"
-          [ -f "$ZIP" ] || ZIP="source.zip"
+          ZIP="HVH_AutoTrap_AllBlocks.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            ZIP="HVH_AutoApproach_CompileFix.zip"
+          fi
+
+          if [ ! -f "$ZIP" ]; then
+            ZIP="HVH_AutoApproach_Compatible.zip"
+          fi
+
+          if [ ! -f "$ZIP" ]; then
+            ZIP="source.zip"
+          fi
 
           if [ ! -f "$ZIP" ]; then
             echo "::error::Source ZIP not found"
@@ -45,9 +56,10 @@ jobs:
             exit 1
           fi
 
+          echo "Using source: $ZIP"
+
           mkdir -p extracted
           unzip -oq "$ZIP" -d extracted
-          echo "Using source: $ZIP"
 
       - name: Locate Gradle Project
         id: project
@@ -78,7 +90,6 @@ jobs:
           gradle --version
 
       - name: Build HVH CLIENT
-        id: build
         shell: bash
         run: |
           set -uo pipefail
@@ -94,9 +105,11 @@ jobs:
           if [ "$STATUS" -ne 0 ]; then
             echo "::error::Gradle build failed with exit code $STATUS"
             echo "========== BUILD ERROR SUMMARY =========="
+
             grep -n -A 8 -B 5 -E \
               'What went wrong|Caused by:|Compilation failed|Could not resolve|FAILURE:' \
               "$GITHUB_WORKSPACE/build.log" | tail -150 || true
+
             exit "$STATUS"
           fi
 
@@ -107,8 +120,8 @@ jobs:
             ! -name "*-dev.jar" \
             -exec cp {} "$GITHUB_WORKSPACE/output/" \;
 
-          if ! find "$GITHUB_WORKSPACE/output" -name "*.jar" \
-            -type f | grep -q .; then
+          if ! find "$GITHUB_WORKSPACE/output" \
+            -type f -name "*.jar" | grep -q .; then
             echo "::error::No JAR generated"
             exit 1
           fi
@@ -119,7 +132,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-AUTO-APPROACH-JAR
+          name: HVH-CLIENT-AUTO-TRAP-ALL-BLOCKS
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
