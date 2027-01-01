@@ -1,5 +1,5 @@
 
-name: Build HVH CLIENT JAR - NO FACE WHITE TARGET
+name: Build HVH CLIENT - ASPECT AURA
 
 on:
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP="hvh-client-aura-smooth.zip"
+          ZIP="HVH_AspectAura_Compatible.zip"
 
           if [ ! -f "$ZIP" ]; then
             ZIP="source.zip"
@@ -102,7 +102,7 @@ jobs:
       - name: Upload HVH CLIENT JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HVH-CLIENT-NO-FACE-WHITE-TARGET-JAR
+          name: HVH-CLIENT-ASPECT-AURA-JAR
           path: output/*.jar
           if-no-files-found: error
           retention-days: 30
